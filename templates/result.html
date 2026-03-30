@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Processing — PrivacyBlur AI</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;800&display=swap" rel="stylesheet"/>
+<style>
+  :root {
+    --bg:      #0a0a0f;
+    --surface: #111118;
+    --border:  #1e1e2e;
+    --accent:  #7c3aed;
+    --accent2: #06b6d4;
+    --text:    #e2e8f0;
+    --muted:   #64748b;
+    --success: #22c55e;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Syne', sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 48px 16px 80px;
+    background-image:
+      radial-gradient(ellipse 60% 40% at 80% 10%, rgba(124,58,237,.18) 0%, transparent 70%),
+      radial-gradient(ellipse 50% 35% at 10% 80%, rgba(6,182,212,.12) 0%, transparent 70%);
+  }
+
+  header {
+    text-align: center;
+    margin-bottom: 40px;
+  }
+  header .badge {
+    display: inline-block;
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: var(--accent2);
+    border: 1px solid rgba(6,182,212,.3);
+    padding: 4px 12px;
+    border-radius: 100px;
+    margin-bottom: 14px;
+  }
+  header h1 {
+    font-size: clamp(1.8rem, 4vw, 2.8rem);
+    font-weight: 800;
+    background: linear-gradient(135deg, #fff 30%, var(--accent2) 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .card {
+    width: 100%;
+    max-width: 720px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 36px;
+    position: relative;
+    overflow: hidden;
+  }
+  .card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    border-radius: 20px 20px 0 0;
+  }
+
+  /* ── Status row ── */
+  .status-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 20px;
+  }
+  .spinner {
+    width: 22px; height: 22px;
+    border: 3px solid rgba(124,58,237,.2);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin .8s linear infinite;
+    flex-shrink: 0;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .spinner.done {
+    border-color: var(--success);
+    border-top-color: transparent;
+    animation: none;
+    position: relative;
+  }
+  .spinner.done::after {
+    content: '✓';
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13px;
+    color: var(--success);
+  }
+
+  #status-text {
+    font-family: 'Space Mono', monospace;
+    font-size: .85rem;
+    color: var(--text);
+  }
+
+  /* ── Progress bar ── */
+  .progress-wrap {
+    background: rgba(255,255,255,.05);
+    border-radius: 100px;
+    height: 8px;
+    overflow: hidden;
+    margin-bottom: 8px;
+  }
+  .progress-fill {
+    height: 100%;
+    border-radius: 100px;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    transition: width .4s ease;
+    width: 0%;
+  }
+  #pct-label {
+    font-family: 'Space Mono', monospace;
+    font-size: .75rem;
+    color: var(--muted);
+    text-align: right;
+    margin-bottom: 28px;
+  }
+
+  /* ── Video player ── */
+  #video-section { display: none; }
+  #video-section h2 {
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--success);
+    margin-bottom: 16px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  video {
+    width: 100%;
+    border-radius: 14px;
+    border: 1px solid var(--border);
+    background: #000;
+  }
+
+  /* ── Action buttons ── */
+  .actions {
+    display: flex;
+    gap: 12px;
+    margin-top: 20px;
+    flex-wrap: wrap;
+  }
+  .btn {
+    flex: 1;
+    min-width: 140px;
+    padding: 13px 20px;
+    border-radius: 10px;
+    border: none;
+    font-family: 'Syne', sans-serif;
+    font-size: .9rem;
+    font-weight: 700;
+    cursor: pointer;
+    text-decoration: none;
+    text-align: center;
+    transition: opacity .2s, transform .15s;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+  .btn:hover { opacity: .88; transform: translateY(-1px); }
+  .btn-primary { background: linear-gradient(135deg, var(--accent), #5b21b6); color: #fff; }
+  .btn-outline { background: transparent; border: 1px solid var(--border); color: var(--text); }
+
+  /* ── Back link ── */
+  .back-link {
+    margin-top: 28px;
+    text-align: center;
+    font-size: .85rem;
+  }
+  .back-link a {
+    color: var(--muted);
+    text-decoration: none;
+    transition: color .2s;
+  }
+  .back-link a:hover { color: var(--text); }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="badge">✦ PrivacyBlur AI</div>
+  <h1>Processing your video…</h1>
+</header>
+
+<div class="card">
+
+  <div class="status-row">
+    <div class="spinner" id="spinner"></div>
+    <div id="status-text">Initialising…</div>
+  </div>
+
+  <div class="progress-wrap">
+    <div class="progress-fill" id="progress-fill"></div>
+  </div>
+  <div id="pct-label">0%</div>
+
+  <!-- Video result -->
+  <div id="video-section">
+    <h2>✅ Processing complete — your video is ready!</h2>
+    <video id="result-video" controls playsinline>
+      <source id="video-src" src="" type="video/mp4"/>
+    </video>
+    <div class="actions">
+      <a id="download-btn" href="#" download class="btn btn-primary">⬇ Download Video</a>
+      <a href="/" class="btn btn-outline">🔄 Process Another</a>
+    </div>
+  </div>
+
+</div>
+
+<div class="back-link"><a href="/">← Back to upload</a></div>
+
+<script>
+  const JOB_ID = new URLSearchParams(location.search).get('job');
+  const fill   = document.getElementById('progress-fill');
+  const pctLbl = document.getElementById('pct-label');
+  const statusEl = document.getElementById('status-text');
+  const spinner  = document.getElementById('spinner');
+  const videoSec = document.getElementById('video-section');
+  const videoEl  = document.getElementById('result-video');
+  const videoSrc = document.getElementById('video-src');
+  const dlBtn    = document.getElementById('download-btn');
+
+  let interval;
+
+  async function poll() {
+    try {
+      const res  = await fetch('/progress/' + JOB_ID);
+      const data = await res.json();
+      const pct  = data.percent || 0;
+
+      fill.style.width = pct + '%';
+      pctLbl.textContent = pct + '%';
+      statusEl.textContent = data.status || 'Working…';
+
+      if (pct >= 100 && data.output) {
+        clearInterval(interval);
+        spinner.classList.add('done');
+        document.querySelector('header h1').textContent = 'Done!';
+
+        const src = '/static/processed/' + data.output;
+        videoSrc.src = src;
+        videoEl.load();
+        dlBtn.href = src;
+        dlBtn.download = data.output;
+        videoSec.style.display = 'block';
+      }
+    } catch (e) {
+      statusEl.textContent = 'Polling error — retrying…';
+    }
+  }
+
+  if (!JOB_ID) {
+    statusEl.textContent = '⚠ No job ID found.';
+  } else {
+    poll();
+    interval = setInterval(poll, 1500);
+  }
+</script>
+
+</body>
+</html>
